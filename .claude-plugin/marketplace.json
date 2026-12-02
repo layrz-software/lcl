@@ -1,0 +1,16 @@
+{
+  "name": "layrz-lcl",
+  "owner": {
+    "name": "layrz"
+  },
+  "metadata": {
+    "description": "Org-wide Claude Code skills for writing Layrz LCL formulas"
+  },
+  "plugins": [
+    {
+      "name": "layrz-lcl",
+      "source": "./",
+      "description": "Claude Code skill for writing LCL (Layrz Compute Language) sensor and trigger formulas"
+    }
+  ]
+}
