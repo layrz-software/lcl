@@ -86,10 +86,11 @@ Direct equivalents: `go run ./cmd/lab 'FORMULA'`, `go test ./...`, `go test -rac
   budget (`ErrStepLimit`, `WithMaxSteps`) and honours `context.Context` cancellation; nesting depth is bounded;
   regexes have a timeout. Do not weaken any of these.
 - **Parity with the Python `layrz-sdk` engine is the default.** Result types, truthiness, numeric-string handling and
-  quirks match it. Every deviation is deliberate, numbered in the README section "Differences from the Python engine",
-  and covered by tests. Do not "fix" a quirk silently: if parity is wrong, add it to that list.
-- **Go-only functions** (the README "Extensions" section: `SIN COS TAN TO_RAD TO_DEG LN LOG EXP MOD ABS PI E FACTORIAL`
-  two-argument `SQRT` and two-argument `ROUND`) are documented in the README "Extensions".
+  quirks match it. Every deviation is deliberate, listed in section 8 of `.claude/skills/lcl/references/semantics.md`
+  ("Differences from the legacy Python engine") and covered by tests. Do not "fix" a quirk silently: if parity is wrong, add it to that list.
+- **Go-only functions** (`SIN COS TAN TO_RAD TO_DEG LN LOG EXP MOD ABS PI E FACTORIAL`, two-argument `SQRT` and
+  two-argument `ROUND`) are marked as Go-only in `.claude/skills/lcl/references/functions.md` and in the Go-only
+  warning list of `.claude/skills/lcl/SKILL.md`.
 - **Data problems yield `None`, never an error or error text.** `Eval` only fails with `ErrStepLimit`, context
   cancellation or `ErrInternal`. `None` propagation lives in one place (`builtin.go`); a function opts a position out
   with `noneOK`.
@@ -114,8 +115,10 @@ Direct equivalents: `go run ./cmd/lab 'FORMULA'`, `go test ./...`, `go test -rac
    argument index) so it is a compile error; the runtime value must still yield `None`.
 5. Tests: table tests for normal cases, `None` propagation, wrong types, boundaries, numeric strings and the
    compile-error path (`internal/functions/*_test.go`, `compile_test.go`); keep the 90% line-coverage gate green.
-6. Docs: README "Extensions" (Go-only) or "Differences from the Python engine" (behaviour change), a bullet under `## Unreleased` in `CHANGELOG.md`, and the entry (with lab-verified examples) in
-   `.claude/skills/lcl/references/functions.md` (plus the Go-only warning list in `.claude/skills/lcl/SKILL.md`).
+6. Docs: a bullet under `## Unreleased` in `CHANGELOG.md`, the entry (with lab-verified examples) in
+   `.claude/skills/lcl/references/functions.md`, the Go-only warning list in `.claude/skills/lcl/SKILL.md` for
+   Go-only functions, and section 8 ("Differences from the legacy Python engine") of
+   `.claude/skills/lcl/references/semantics.md` for behaviour changes. The README does not list functions.
 7. Add a row to `demoFormulas` in `cmd/lab/main.go`.
 8. Run `make checks`.
 
@@ -151,6 +154,7 @@ Direct equivalents: `go run ./cmd/lab 'FORMULA'`, `go test ./...`, `go test -rac
 
 ## Documentation Notes
 
-- The README performance section is **Go-only**: never compare performance with the Python engine publicly.
+- The README has no performance, differences or extensions sections; keep it that way. Never publish performance
+  comparisons with the Python engine.
 - Keep `README.md`, `doc.go`, `CHANGELOG.md` and the skill references consistent when behaviour changes.
 - The docs site is <https://developers.layrz.com/lcl/>.

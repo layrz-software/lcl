@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+
+### Docs
+
+* The README no longer has the performance, differences and extensions sections. The function reference, the Go-only extensions and the differences from the Python engine live in the `/lcl` skill references (`.claude/skills/lcl/references/`).
+
 ## 1.0.0
 
 First release of `github.com/layrz-software/lcl`, an embeddable, sandboxed runtime for LCL (Layrz Compute Language) built on Starlark.
@@ -23,7 +29,7 @@ First release of `github.com/layrz-software/lcl`, an embeddable, sandboxed runti
 
 * Every LCL function is implemented: data extraction, logic, arithmetic, type transformers, strings, randomizers and utilities (`FunctionNames` lists them).
 * Behaviour matches the Python LCL engine function by function: result types (arithmetic returns floats; `ROUND`, `CEIL`, `FLOOR` and `TO_INT` return ints), Python truthiness in `IF`, `NOT`, `AND_OPERATOR` and `OR_OPERATOR`, numeric strings converted like `float()` and `int()`, Python-style string escapes, `(?P<name>...)` regex groups and lookarounds, `str()` rendering and `strftime` directives.
-* Deliberate fixes over the Python engine (see the README for the full list):
+* Deliberate fixes over the Python engine:
   * `CONTAINS`, `STARTS_WITH` and `ENDS_WITH` take `(value, search)`.
   * `REGEX` searches anywhere in the value instead of only matching at the start.
   * A literal zero divisor in `DIVIDE` is a compile error (`division by zero is indeterminate`); a zero at runtime returns `None`.

@@ -51,56 +51,6 @@ Results are plain Go values: `nil`, `bool`, `int64` (or `*big.Int` when it does 
 
 Problems with the data (a missing parameter, a failed cast, a division by zero, an invalid regex) never fail an evaluation: the result is `nil`. `Eval` returns an error only for engine-level problems: exceeding the step budget (`lcl.ErrStepLimit`, tunable with `lcl.WithMaxSteps`), a cancelled `context.Context`, or an internal panic (`lcl.ErrInternal`). A formula the validator rejects fails at `Compile` with a `*lcl.CompileError` that carries the line and column.
 
-## Performance
-
-A preview from `go test -run '^$' -bench . -benchmem -count 5` (median of 5 runs):
-
-| Benchmark | ns/op | B/op | allocs/op |
-|---|---|---|---|
-| Eval, simple (`SUM(GET_SENSOR("a", 0), 1)`) | 1090 | 960 | 18 |
-| Eval, nested (`IF` / `AND_OPERATOR` / `CONCAT` tree) | 2482 | 1305 | 28 |
-| Compile, uncached (the nested formula) | 23247 | 10352 | 180 |
-| Compile + Eval, cached | 2546 | 1321 | 29 |
-| Compile + Eval, uncached | 26398 | 11672 | 208 |
-
-Measured on an AMD Ryzen 7 5700X 8-Core Processor (linux/amd64, Go 1.27.4). Run the benchmarks yourself with `go test -run '^$' -bench . -benchmem`.
-
-`Compile` keeps a bounded LRU cache of compiled formulas (1024 by default, see `lcl.DefaultCache`, `lcl.NewCache` and `lcl.WithoutCache`), so a service that receives the formula with every message can simply call `Compile` and `Eval` each time: repeated formulas cost a cache lookup instead of a compile, and compile failures are cached too. A cached program retains roughly 1 to 2 KiB.
-
-## Differences from the Python engine
-
-LCL runs in production on the Python `layrz-sdk` engine, and this package matches it function by function: result types, Python truthiness (`IF("", a, b)` is `b`), numeric strings (`SUM(1, "2")` is `3.0`), argument handling and its quirks. These are the only deliberate differences, all fixes for bugs in the Python engine:
-
-1. `CONTAINS`, `STARTS_WITH` and `ENDS_WITH` take `(value, search)` as documented; the Python engine has the arguments reversed. `CONTAINS("Hello", "ell")` is `true`.
-2. `REGEX` searches anywhere in the value (`^` and `$` anchor when you write them); the Python engine only matches at the start. `REGEX("xxAB12", "[A-Z]{2}")` is `true`.
-3. `DIVIDE` by a divisor that is zero at runtime returns `nil` (`DIVIDE(1, GET_SENSOR("x", 0))`); the Python engine ignores the division and returns the running value (`1.0`).
-4. `TO_BOOL("false")` and `TO_BOOL("0")` (any case) are `false`, and `"true"` and `"1"` are `true`; every other value follows Python's `bool()`, so `TO_BOOL("yes")` is `true` and `TO_BOOL("")` is `false`.
-5. `INT_TO_HEX(-255)` is `"-ff"`; the Python engine returns `"xff"`.
-6. Invalid input returns `nil` instead of an error text used as a value: `GREATER_THAN("10", 5)`, `INSIDE_RANGE("5", 1, 10)`, `TO_FLOAT("abc")`, `CEIL("2.1")` and `HEX_TO_STR("zz")` no longer produce strings like `"Invalid argument 0 - must be real number, not str"`.
-7. An exception inside one call (`TO_INT("abc")`, `SQRT(-1)`) makes that call `nil`, which then propagates through the normal `None` rules; the Python engine turns the whole formula into an error string.
-8. An unknown function or a wrong number of arguments fails at `Compile` with a `*lcl.CompileError`; the Python engine fails at runtime.
-9. The fallback of `GET_PARAM`, `GET_SENSOR`, `GET_CUSTOM_FIELD` and `GET_PREVIOUS_SENSOR` is optional and defaults to `None`; the Python engine's `GET_CUSTOM_FIELD` defaulted to an empty string.
-10. `TO_INT` on a decimal string takes the integer part: `TO_INT("3.14")` is `3`, `TO_INT("-3.7")` is `-3` and `TO_INT("1e3")` is `1000`. Text that is not a finite number is `nil`. The Python engine raises for non-integer strings.
-11. A divisor that is a literal zero (`DIVIDE(1, 0)`, `DIVIDE(1, 0.0)`, `DIVIDE(1, CONSTANT(0))`) is a compile error, `division by zero is indeterminate`, reported at the divisor's position.
-
-`VERSION()` reports this module's version (the git tag) instead of the SDK version, and `RANDOM` / `RANDOM_INT` draw from Go's generator, so the values differ by nature.
-
-## Extensions
-
-These functions exist only in this package (they are not in the Python engine). Like the rest, `None` in gives `None` out, numeric arguments accept numbers, bools and numeric strings, and an invalid domain or a non-finite result is `nil`.
-
-- `SIN(x)`, `COS(x)`, `TAN(x)`: trigonometry in radians, e.g. `SIN(DIVIDE(PI(), 2))` is `1.0`.
-- `TO_RAD(degrees)`, `TO_DEG(radians)`: angle conversion; `TO_RAD(180)` is `3.14159...` and `SIN(TO_RAD(90))` is `1.0`, `TO_DEG(PI())` is `180.0`.
-- `LN(x)`: natural logarithm; `LN(E())` is `1.0`, `x <= 0` is `nil`.
-- `LOG(x, base)`: logarithm in any positive base other than 1; `LOG(8, 2)` is `3.0`.
-- `EXP(x)` is e to the power `x`; `EXP(base, exponent)` is `base ** exponent`: `EXP(2, 10)` is `1024.0`. Results that overflow or are not real are `nil`.
-- `MOD(a, b)`: remainder with Python's `%` semantics, the result takes the sign of the divisor: `MOD(-7, 3)` is `2.0`, `MOD(7, -3)` is `-2.0`. A literal zero divisor is a compile error (`division by zero is indeterminate`); a divisor that is zero at runtime is `nil`.
-- `ABS(x)`: absolute value; ints stay ints (`ABS(-5)` is `5`) and floats stay floats (`ABS(-5.2)` is `5.2`).
-- `PI()`, `E()`: the constants as floats.
-- `FACTORIAL(n)`: exact factorial of a whole number from 0 to 100, as an int (a `*big.Int` beyond int64): `FACTORIAL(5)` is `120`. A literal argument that is negative, above 100 or not a whole number is a compile error (`FACTORIAL argument must be an integer between 0 and 100`); the same value at runtime is `nil`.
-- `ROUND(x, digits)`: rounds to `digits` decimals (negative digits round to tens, hundreds, ...) like Python's `round(float(x), digits)`: the result is a float, correctly rounded half to even on the exact binary value (`ROUND(3.14159, 2)` is `3.14`, `ROUND(2.675, 2)` is `2.67`, `ROUND(1234.5, -2)` is `1200.0`). the value must be a number or bool (numeric strings are rejected, as in one-argument `ROUND`) and `digits` an int; any other type, or a `nil`, `NaN` or infinite value, gives `nil`. A non-integer literal `digits` is a compile error (`ROUND digits must be an integer`). The one-argument `ROUND(x)` is unchanged and returns an int.
-- `SQRT(x, n)`: the `n`-th root, an extension of the Python-compatible `SQRT(x)`: `SQRT(27, 3)` is `3.0`, `SQRT(8, 1.5)` is `4.0`, and a negative `x` has a real root only for an odd whole `n` (`SQRT(-8, 3)` is `-2.0`, `SQRT(-4, 2)` is `nil`). A literal zero index is a compile error (`root index must not be zero`); zero at runtime is `nil`.
-
 ## Security model
 
 Formulas are untrusted input, and the runtime is built for that:
