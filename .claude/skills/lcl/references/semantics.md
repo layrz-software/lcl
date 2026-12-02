@@ -294,7 +294,7 @@ Production Layrz historically ran LCL on the Python `layrz-sdk` engine. The Go e
 function (result types, truthiness, numeric strings, quirks) except for the following deliberate fixes. A formula
 that relies on any item behaves differently on the two engines:
 
-1. `CONTAINS`, `STARTS_WITH`, `ENDS_WITH` take `(value, search)`; the legacy engine had them reversed.
+1. `CONTAINS`, `STARTS_WITH`, `ENDS_WITH` take `(value, search)`; the legacy engine had them reversed. A host can opt into the legacy order with `lcl.WithPythonCompat()` (Python-compatibility mode): programs compiled with it take `(search, value)`, so formulas written for the legacy engine run unchanged. The mode changes only these three functions and is per compiled program. Write formulas for the default order unless the user says their platform runs in compatibility mode.
 2. `REGEX` finds a match anywhere (`^`/`$` anchor if written); the legacy one only matched at the start.
 3. `DIVIDE` by a runtime zero is `None`; the legacy engine ignored that division and returned the running value.
 4. `TO_BOOL("false")` and `TO_BOOL("0")` are `False`; `TO_BOOL("true")` and `TO_BOOL("1")` are `True`.

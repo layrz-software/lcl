@@ -37,6 +37,10 @@
 //     compile error, "division by zero is indeterminate"; a divisor that is
 //     zero only at runtime yields None. TO_INT of a decimal string takes the
 //     integer part (TO_INT("3.14") is 3).
+//   - CONTAINS, STARTS_WITH and ENDS_WITH take (value, search), the reverse of
+//     the Python engine. [WithPythonCompat] compiles a program that uses the
+//     Python order, (search, value), so formulas written for the Python
+//     engine evaluate identically.
 //   - Invalid input (a type mismatch, a failed cast, an invalid regex) yields
 //     None, never an error and never error text. [Program.Eval] only fails
 //     for engine-level problems: exceeding the step limit ([ErrStepLimit]),

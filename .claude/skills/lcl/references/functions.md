@@ -620,8 +620,14 @@ SUBSTRING("Hello", 1.5)                # → None
 ```
 
 ### `CONTAINS(value, search)`, `STARTS_WITH(value, search)`, `ENDS_WITH(value, search)`
-The order is `(value, search)`: text first, then what to look for (the legacy engine had it reversed). Case-sensitive.
-Both arguments are rendered with `str()`, so numbers work. Returns a boolean.
+The default order is `(value, search)`: text first, then what to look for (the legacy engine had it reversed).
+Case-sensitive. Both arguments are rendered with `str()`, so numbers work. Returns a boolean.
+
+**Python-compatibility mode.** A runtime that compiles with `lcl.WithPythonCompat()` takes these three functions as
+`(search, value)`, the legacy engine's order, so formulas written for the legacy engine evaluate identically:
+`CONTAINS("PUMP", GET_PARAM("dev.event.type", ""))` is then True for the event `EVT_PUMP_DELIVERY_PROGRESS_ID_003`.
+Non-string arguments still give `None` in both modes. The mode is fixed per compiled program and affects nothing else
+(`REGEX`, `DIVIDE`, `TO_BOOL`, `TO_INT` keep their documented behaviour). The examples below use the default order.
 
 ```lcl
 CONTAINS("Hello", "ell")               # → True

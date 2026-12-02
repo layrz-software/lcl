@@ -103,7 +103,7 @@ CONTAINS(GET_PARAM("123456.plate", ""), "ABC")    # → True
 ```lcl
 REGEX(GET_PARAM("123456.plate", ""), "^[A-Z]{3}[0-9]{3}$")    # → True
 ```
-`CONTAINS`, `STARTS_WITH`, `ENDS_WITH` take `(value, search)`. `REGEX` matches anywhere unless anchored.
+`CONTAINS`, `STARTS_WITH`, `ENDS_WITH` take `(value, search)` by default, or `(search, value)` when the runtime is in Python-compatibility mode (`WithPythonCompat`). `REGEX` matches anywhere unless anchored.
 
 ### Several states, one alert level
 ```lcl

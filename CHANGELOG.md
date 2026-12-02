@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0
+
+### Engine
+
+* New option `WithPythonCompat`: compiles a program in Python-compatibility mode, for hosts that must evaluate formulas written for the Python LCL engine. The mode is part of the compiled program and of the compile cache key, so the same source compiled with and without it never shares a `Program`. The default behaviour is unchanged.
+* The `cmd/lab` playground accepts `-python-compat` (`make lab LAB_FLAGS=-python-compat`).
+
+### Language
+
+* In Python-compatibility mode `CONTAINS`, `STARTS_WITH` and `ENDS_WITH` take `(search, value)`, the argument order of the Python engine, instead of the default `(value, search)`. Non-string arguments still give `None`. No other function is affected.
+
 ## 1.0.1
 
 ### Docs
