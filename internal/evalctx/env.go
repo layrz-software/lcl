@@ -26,6 +26,16 @@ func NewCaches() *Caches {
 	}
 }
 
+// Compat selects the behaviours in which a program follows the Python LCL
+// engine instead of this library's documented defaults. The zero value is the
+// default behaviour. It is fixed when a program is compiled, so a program never
+// mixes modes. Add a field here for each further compatible behaviour.
+type Compat struct {
+	// SearchFirst makes CONTAINS, STARTS_WITH and ENDS_WITH take (search,
+	// value) as the Python engine does, instead of (value, search).
+	SearchFirst bool
+}
+
 // Env is the per-evaluation state handed to every builtin through the
 // Starlark thread locals.
 type Env struct {
@@ -35,6 +45,8 @@ type Env struct {
 	Caches *Caches
 	// Version is the text returned by VERSION().
 	Version string
+	// Compat holds the compatibility behaviours of the running program.
+	Compat Compat
 }
 
 // key is the thread-local key under which the *Env is stored.

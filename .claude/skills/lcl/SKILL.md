@@ -256,7 +256,7 @@ Cascading states: nest `IF` (first true condition wins); see `references/pattern
 | Comparing strings with `GREATER_THAN` | Strings are not ordered (`None`); only `COMPARE`/`DIFFERENT` work on text |
 | `ROUND(x, 2)` on a formula that must also run on the legacy engine | Two-argument `ROUND` is Go-only; portable form: `DIVIDE(ROUND(MULTIPLY(x, 100)), 100)` |
 | `SUBTRACT(...)` | The function is spelled `SUBSTRACT` |
-| `CONTAINS("search", value)` reversed | The order is `(value, search)` |
+| `CONTAINS("search", value)` reversed | The default order is `(value, search)`; the `(search, value)` order of the legacy engine exists only on a runtime started with `WithPythonCompat` |
 | Forgetting the fallback, getting `None` all the way up | Add one, or test with `IS_NONE` |
 | `LESS_THAN` with a `0` fallback fires on missing data (triggers) | High fallback or an `IS_SENSOR_PRESENT` guard |
 | `AND_OPERATOR`/`OR_OPERATOR` fed numbers or strings | Feed booleans (comparison results) |

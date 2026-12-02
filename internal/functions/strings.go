@@ -97,12 +97,17 @@ func sliceIndex(v starlark.Value, n int) (int, bool) {
 	return int(x), true
 }
 
-// stringPredicate builds CONTAINS, STARTS_WITH and ENDS_WITH. The first
-// argument is the text and the second the search term (the documented order;
-// the Python engine reverses them). Both are rendered with str(), so numbers
-// and bools work too. Other types yield None.
+// stringPredicate builds CONTAINS, STARTS_WITH and ENDS_WITH. By default the
+// first argument is the text and the second the search term, (value, search);
+// the Python engine reverses them. A program compiled with the Python
+// compatibility mode (evalctx.Compat.SearchFirst) uses the Python order,
+// (search, value), instead. Both are rendered with str(), so numbers and bools
+// work too. Other types yield None in either mode.
 func stringPredicate(fn func(s, sub string) bool) implFunc {
-	return func(_ *evalctx.Env, args []starlark.Value) starlark.Value {
+	return func(e *evalctx.Env, args []starlark.Value) starlark.Value {
+		if e.Compat.SearchFirst {
+			args = []starlark.Value{args[1], args[0]}
+		}
 		s, ok1 := convert.PyStr(args[0])
 		sub, ok2 := convert.PyStr(args[1])
 		if !ok1 || !ok2 {

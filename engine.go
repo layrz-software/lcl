@@ -21,6 +21,7 @@ type Program struct {
 	fn       *starlark.Function
 	maxSteps uint64
 	caches   *evalctx.Caches
+	compat   evalctx.Compat
 }
 
 // Compile parses, validates and compiles an LCL formula. The returned
@@ -54,6 +55,7 @@ func compileUncached(src string, cfg compileConfig) (*Program, error) {
 		fn:       fn,
 		maxSteps: cfg.maxSteps,
 		caches:   evalctx.NewCaches(),
+		compat:   cfg.compat,
 	}, nil
 }
 
@@ -78,7 +80,7 @@ func (p *Program) Eval(ctx context.Context, c *Context) (result any, err error) 
 		c = &Context{}
 	}
 	th := &starlark.Thread{Name: "lcl"}
-	evalctx.Attach(th, &evalctx.Env{C: c, Caches: p.caches, Version: VersionString()})
+	evalctx.Attach(th, &evalctx.Env{C: c, Caches: p.caches, Version: VersionString(), Compat: p.compat})
 	th.SetMaxExecutionSteps(p.maxSteps)
 	exceeded := false
 	th.OnMaxSteps = func(t *starlark.Thread) {

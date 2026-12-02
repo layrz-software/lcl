@@ -20,7 +20,7 @@ Public API surface (root package `lcl`; keep it small and documented):
   device, time and distance deltas, injectable clock and random source)
 - Compile cache: `Cache`, `NewCache`, `DefaultCache`, `(*Cache).Compile`, `Len`, `Purge`, option `WithoutCache`,
   constants `DefaultCacheSize`
-- Options: `WithMaxSteps`, constant `DefaultMaxSteps`
+- Options: `WithMaxSteps`, `WithPythonCompat`, constant `DefaultMaxSteps`
 - Errors: `*CompileError` (line and column), `ErrStepLimit`, `ErrInternal`
 - Introspection: `FunctionNames`, `EngineVersion`, `VersionString`
 

@@ -27,6 +27,8 @@ GCOV2LCOV_VERSION ?= v1.1.1
 # Formula evaluated by `make lab`; empty runs the demo table.
 FORMULA ?=
 export FORMULA
+# Extra flags for the playground, e.g. `make lab LAB_FLAGS=-python-compat`.
+LAB_FLAGS ?=
 
 .DEFAULT_GOAL := help
 
@@ -63,8 +65,8 @@ build: ## Build every package
 	go build ./...
 
 .PHONY: lab
-lab: ## Run the playground; evaluate one formula with FORMULA='SUM(1, 2)'
-	@go run ./cmd/lab $${FORMULA:+"$$FORMULA"}
+lab: ## Run the playground; evaluate one formula with FORMULA='SUM(1, 2)' (LAB_FLAGS=-python-compat for Python mode)
+	@go run ./cmd/lab $(LAB_FLAGS) $${FORMULA:+"$$FORMULA"}
 
 # --- Tests and coverage ---
 
