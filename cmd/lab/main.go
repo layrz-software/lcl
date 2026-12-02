@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"math/rand/v2"
 	"os"
@@ -112,8 +113,8 @@ func sampleContext() *lcl.Context {
 func compact(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 // run compiles and evaluates src and returns a printable outcome.
-func run(src string, c *lcl.Context) string {
-	prog, err := lcl.Compile(src)
+func run(src string, c *lcl.Context, opts ...lcl.CompileOption) string {
+	prog, err := lcl.Compile(src, opts...)
 	if err != nil {
 		return "COMPILE ERROR: " + err.Error()
 	}
@@ -134,10 +135,10 @@ func show(v any) string {
 }
 
 // timing compiles one formula once and evaluates it many times.
-func timing() {
+func timing(opts ...lcl.CompileOption) {
 	const n = 100_000
 	src := `IF(GREATER_THAN(GET_SENSOR("engine.temp", 0), 95), CONSTANT("OVERHEAT"), CONSTANT("NORMAL"))`
-	prog, err := lcl.Compile(src)
+	prog, err := lcl.Compile(src, opts...)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return
@@ -157,17 +158,24 @@ func timing() {
 }
 
 func main() {
+	pyCompat := flag.Bool("python-compat", false,
+		"compile with lcl.WithPythonCompat (Python argument order for CONTAINS, STARTS_WITH, ENDS_WITH)")
+	flag.Parse()
+	var opts []lcl.CompileOption
+	if *pyCompat {
+		opts = append(opts, lcl.WithPythonCompat())
+	}
 	fmt.Printf("lcl version: %s\n", lcl.EngineVersion())
 	c := sampleContext()
-	if len(os.Args) > 1 {
-		fmt.Println(run(os.Args[1], c))
-		timing()
+	if flag.NArg() > 0 {
+		fmt.Println(run(flag.Arg(0), c, opts...))
+		timing(opts...)
 		return
 	}
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	for _, f := range demoFormulas {
-		fmt.Fprintf(w, "%s\t-> %s\n", compact(f), run(f, c))
+		fmt.Fprintf(w, "%s\t-> %s\n", compact(f), run(f, c, opts...))
 	}
 	w.Flush()
-	timing()
+	timing(opts...)
 }

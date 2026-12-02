@@ -4,6 +4,8 @@ import (
 	"container/list"
 	"hash/maphash"
 	"sync"
+
+	"github.com/layrz-software/lcl/internal/evalctx"
 )
 
 const (
@@ -31,6 +33,7 @@ func DefaultCache() *Cache { return defaultCache }
 type cacheKey struct {
 	src      string
 	maxSteps uint64
+	compat   evalctx.Compat
 }
 
 // cacheEntry is one cached outcome of a compilation: either a program or the
@@ -97,7 +100,7 @@ func (c *Cache) Compile(src string, opts ...CompileOption) (*Program, error) {
 	if cfg.noCache {
 		return compileUncached(src, cfg)
 	}
-	key := cacheKey{src: src, maxSteps: cfg.maxSteps}
+	key := cacheKey{src: src, maxSteps: cfg.maxSteps, compat: cfg.compat}
 	sh := c.shardFor(key)
 	if e, ok := sh.get(key); ok {
 		return e.prog, e.err
