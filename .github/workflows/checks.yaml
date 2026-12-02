@@ -1,0 +1,60 @@
+name: "Lint check"
+
+on:
+  pull_request:
+    branches: [ main ]
+    types: [ opened, synchronize, reopened ]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  lint-go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: layrz-software/layrz-actions/.github/actions/check-go@v1
+        id: check-go
+        with:
+          working-directory: .
+          go-version: '1.27.0'
+          run-tests: true
+          # Substrings matched with `grep -v` against `go list ./...`: the demo
+          # (cmd/lab) is not library code.
+          exclude-packages: '/cmd/'
+          artifact-name: 'go-coverage-${{ github.run_id }}'
+
+  coverage:
+    needs: [lint-go]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Go coverage artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: go-coverage-${{ github.run_id }}
+          path: go-coverage
+
+      - uses: layrz-software/layrz-actions/.github/actions/coverage-comment@v1
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          enable-go: true
+          go-coverage-path: go-coverage/lcov.info
+
+      - uses: layrz-software/layrz-actions/.github/actions/coverage-check@v1
+        with:
+          enable-go: true
+          go-coverage-path: go-coverage/lcov.info
+          threshold: 90
+
+  changelog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with: { fetch-depth: 0 }
+
+      - uses: layrz-software/layrz-actions/.github/actions/changelog@v1
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          post-comment: true

@@ -1,0 +1,17 @@
+# Local benchmark tooling (not published)
+bench/
+
+# Local docs-site to-do kept by the maintainer (not published)
+TO_DO_DOCS.md
+
+# Coverage and test artifacts
+coverage.out
+coverage-summary.txt
+coverage.html
+lcov.info
+test-results.json
+*.prof
+
+# Temporary files from `make checks`
+go.mod.tmp
+go.sum.tmp
