@@ -1,0 +1,13 @@
+{
+  "name": "layrz-lcl",
+  "version": "1.0.0",
+  "description": "Claude Code skill for writing LCL (Layrz Compute Language) formulas: sensors and triggers on the Layrz platform. Covers the full function catalog, language semantics and a cookbook of formulas.",
+  "author": {
+    "name": "Layrz, Inc.",
+    "url": "https://github.com/layrz-software"
+  },
+  "repository": "https://github.com/layrz-software/lcl",
+  "license": "Apache-2.0",
+  "keywords": ["lcl", "layrz", "formula", "sensor", "trigger", "iot", "telemetry"],
+  "skills": "./.claude/skills/"
+}
