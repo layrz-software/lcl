@@ -24,8 +24,7 @@
 // # Semantics
 //
 // The behaviour matches the original Python engine (layrz-sdk), including its
-// result types and quirks, except for a short list of deliberate fixes
-// (see the README):
+// result types and quirks, except for a short list of deliberate fixes:
 //
 //   - None propagation: if any argument is None the function returns None
 //     (the fallback of the GET_* functions, IS_NONE, IF branches and CONSTANT
