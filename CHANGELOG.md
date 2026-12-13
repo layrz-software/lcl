@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0
+
+### Engine
+
+* New `Check(src, opts...) []*CompileError`: reports every problem of a formula in source order instead of stopping at the first one like `Compile`. A formula that cannot be parsed yields a single error. `Check` never evaluates and bypasses the compile cache.
+* `CompileError` has new fields: `Kind` (`ErrorKind`, with the constants `KindSyntax`, `KindMultipleExpressions`, `KindAssignment`, `KindUnsupported`, `KindUnsupportedLiteral`, `KindUnknownFunction`, `KindArity`, `KindUnknownName`, `KindInvalidArgument` and `KindTooDeep`), `Name`, and `MinArgs`, `MaxArgs`, `GotArgs` for arity errors, so callers no longer parse the message. `Compile` and `Evaluate` behave exactly as before; the error `Line`, `Col` and `Msg` are unchanged.
+
 ## 1.1.0
 
 ### Engine

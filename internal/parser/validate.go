@@ -24,88 +24,148 @@ type Checker func(name string, args []syntax.Expr) (arg int, msg string)
 // functions known to lookup with positional arguments, string/int/float
 // literals, the names None, True and False, and a unary minus applied to a
 // numeric literal. check, which may be nil, adds per-function argument rules.
-// Failures are *[Error] values.
+// It returns the first failure as an *[Error]; use [ValidateAll] for every one.
 func Validate(e syntax.Expr, lookup Lookup, check Checker) error {
-	v := validator{lookup: lookup, check: check}
-	return v.expr(e, 0)
+	if errs := ValidateAll(e, lookup, check); len(errs) > 0 {
+		return errs[0]
+	}
+	return nil
 }
 
-// validator carries the function lookup through the recursive walk.
+// ValidateAll applies the same rules as [Validate] but keeps walking after a
+// failure and returns every one, in walk order (which is source order except
+// that a per-function argument rule is reported after the errors of the call's
+// own arguments). The first element is what [Validate] returns. A call to an
+// unknown function, or with a wrong argument count, still has its arguments
+// validated. The result is nil for a valid expression.
+func ValidateAll(e syntax.Expr, lookup Lookup, check Checker) []*Error {
+	v := validator{lookup: lookup, check: check}
+	v.expr(e, 0)
+	return v.errs
+}
+
+// validator carries the function lookup and the collected errors through the
+// recursive walk.
 type validator struct {
 	lookup Lookup
 	check  Checker
+	errs   []*Error
 }
 
-func (v validator) expr(e syntax.Expr, depth int) error {
+// add records an error.
+func (v *validator) add(e *Error) { v.errs = append(v.errs, e) }
+
+func (v *validator) expr(e syntax.Expr, depth int) {
 	if depth > maxDepth {
-		return errAt(e, "expression is nested too deeply")
+		v.add(errAt(e, KindTooDeep, "expression is nested too deeply"))
+		return
 	}
 	switch x := e.(type) {
 	case *syntax.CallExpr:
-		return v.call(x, depth)
+		v.call(x, depth)
+		return
 	case *syntax.Literal:
 		switch x.Token {
 		case syntax.STRING, syntax.INT, syntax.FLOAT:
-			return nil
+			return
 		}
-		return errAt(x, "bytes literals are not supported")
+		err := errAt(x, KindUnsupportedLiteral, "bytes literals are not supported")
+		err.Name = "bytes"
+		v.add(err)
+		return
 	case *syntax.Ident:
 		switch x.Name {
 		case "None", "True", "False":
-			return nil
+			return
 		}
+		var err *Error
 		if _, _, ok := v.lookup(x.Name); ok {
-			return errAt(x, "function %s must be called with parentheses", x.Name)
+			err = errAt(x, KindUnknownName, "function %s must be called with parentheses", x.Name)
+		} else {
+			err = errAt(x, KindUnknownName, "unknown name %q (variables are not supported)", x.Name)
 		}
-		return errAt(x, "unknown name %q (variables are not supported)", x.Name)
+		err.Name = x.Name
+		v.add(err)
+		return
 	case *syntax.UnaryExpr:
 		if lit, ok := x.X.(*syntax.Literal); ok && x.Op == syntax.MINUS &&
 			(lit.Token == syntax.INT || lit.Token == syntax.FLOAT) {
-			return nil
+			return
 		}
-		return errAt(x, "only a unary minus on a numeric literal is supported")
+		v.add(errAt(x, KindUnsupported, "only a unary minus on a numeric literal is supported"))
+		return
+	case *syntax.BinaryExpr:
+		v.add(&Error{
+			Line: int(x.OpPos.Line), Col: int(x.OpPos.Col), Kind: KindUnsupported,
+			Msg: "operators are not supported",
+		})
+		v.expr(x.X, depth+1)
+		v.expr(x.Y, depth+1)
+		return
 	}
-	if b, ok := e.(*syntax.BinaryExpr); ok {
-		return &Error{Line: int(b.OpPos.Line), Col: int(b.OpPos.Col), Msg: "operators are not supported"}
-	}
-	return errAt(e, "%s are not supported", describe(e))
+	v.add(errAt(e, KindUnsupported, "%s are not supported", describe(e)))
 }
 
-func (v validator) call(x *syntax.CallExpr, depth int) error {
+func (v *validator) call(x *syntax.CallExpr, depth int) {
 	id, ok := x.Fn.(*syntax.Ident)
 	if !ok {
-		return errAt(x.Fn, "only direct calls to LCL functions are supported")
+		v.add(errAt(x.Fn, KindUnsupported, "only direct calls to LCL functions are supported"))
+		return
 	}
-	lo, hi, ok := v.lookup(id.Name)
-	if !ok {
-		return errAt(id, "unknown function %q", id.Name)
+	lo, hi, known := v.lookup(id.Name)
+	if !known {
+		err := errAt(id, KindUnknownFunction, "unknown function %q", id.Name)
+		err.Name = id.Name
+		v.add(err)
 	}
+	// Keyword arguments and unpacking make the argument count meaningless, so
+	// they are reported and the arity and argument rules are skipped.
+	bad := false
 	for _, a := range x.Args {
 		switch ax := a.(type) {
 		case *syntax.BinaryExpr:
 			if ax.Op == syntax.EQ {
-				return errAt(ax, "keyword arguments are not supported")
+				v.add(errAt(ax, KindUnsupported, "keyword arguments are not supported"))
+				bad = true
 			}
 		case *syntax.UnaryExpr:
 			if ax.Op == syntax.STAR || ax.Op == syntax.STARSTAR {
-				return errAt(ax, "argument unpacking is not supported")
+				v.add(errAt(ax, KindUnsupported, "argument unpacking is not supported"))
+				bad = true
 			}
 		}
 	}
-	if n := len(x.Args); n < lo || (hi >= 0 && n > hi) {
-		return errAt(id, "%s expects %s, got %d", id.Name, arityText(lo, hi), n)
+	arityOK := known && !bad
+	if n := len(x.Args); arityOK && (n < lo || (hi >= 0 && n > hi)) {
+		err := errAt(id, KindArity, "%s expects %s, got %d", id.Name, arityText(lo, hi), n)
+		err.Name, err.MinArgs, err.MaxArgs, err.GotArgs = id.Name, lo, hi, n
+		v.add(err)
+		arityOK = false
 	}
+	before := len(v.errs)
 	for _, a := range x.Args {
-		if err := v.expr(a, depth+1); err != nil {
-			return err
+		if isKeywordOrUnpack(a) {
+			continue
 		}
+		v.expr(a, depth+1)
 	}
-	if v.check != nil {
+	if arityOK && v.check != nil && len(v.errs) == before {
 		if i, msg := v.check(id.Name, x.Args); i >= 0 {
-			return errAt(x.Args[i], "%s", msg)
+			v.add(errAt(x.Args[i], KindInvalidArgument, "%s", msg))
 		}
 	}
-	return nil
+}
+
+// isKeywordOrUnpack reports whether a is a keyword argument or an unpacking,
+// which call has already reported.
+func isKeywordOrUnpack(a syntax.Expr) bool {
+	switch ax := a.(type) {
+	case *syntax.BinaryExpr:
+		return ax.Op == syntax.EQ
+	case *syntax.UnaryExpr:
+		return ax.Op == syntax.STAR || ax.Op == syntax.STARSTAR
+	}
+	return false
 }
 
 // arityText renders the accepted argument count of f for error messages.
@@ -156,7 +216,7 @@ func describe(e syntax.Expr) string {
 }
 
 // errAt builds an Error positioned at node n.
-func errAt(n syntax.Node, format string, args ...any) *Error {
+func errAt(n syntax.Node, kind Kind, format string, args ...any) *Error {
 	p := syntax.Start(n)
-	return &Error{Line: int(p.Line), Col: int(p.Col), Msg: fmt.Sprintf(format, args...)}
+	return &Error{Line: int(p.Line), Col: int(p.Col), Kind: kind, Msg: fmt.Sprintf(format, args...)}
 }

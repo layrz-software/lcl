@@ -147,3 +147,46 @@ func TestArityMessages(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateAllCollectsEverything(t *testing.T) {
+	lookup := func(name string) (int, int, bool) {
+		switch name {
+		case "ALL": // at least one argument
+			return 1, -1, true
+		case "TWO":
+			return 2, 2, true
+		}
+		return 0, 0, false
+	}
+	expr, _, err := parser.Parse(`ALL(TWO(1), NOPE(), x)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	errs := parser.ValidateAll(expr, lookup, nil)
+	kinds := make([]parser.Kind, len(errs))
+	for i, e := range errs {
+		kinds[i] = e.Kind
+	}
+	wantKinds := []parser.Kind{parser.KindArity, parser.KindUnknownFunction, parser.KindUnknownName}
+	if len(kinds) != len(wantKinds) {
+		t.Fatalf("kinds = %v, want %v", kinds, wantKinds)
+	}
+	for i := range kinds {
+		if kinds[i] != wantKinds[i] {
+			t.Fatalf("kinds = %v, want %v", kinds, wantKinds)
+		}
+	}
+	if a := errs[0]; a.Name != "TWO" || a.MinArgs != 2 || a.MaxArgs != 2 || a.GotArgs != 1 {
+		t.Fatalf("arity error = %+v", a)
+	}
+	first := parser.Validate(expr, lookup, nil)
+	if first == nil || first.Error() != errs[0].Error() {
+		t.Fatalf("Validate = %v, want the first of ValidateAll (%v)", first, errs[0])
+	}
+
+	expr, _, _ = parser.Parse(`ALL()`)
+	errs = parser.ValidateAll(expr, lookup, nil)
+	if len(errs) != 1 || errs[0].MinArgs != 1 || errs[0].MaxArgs >= 0 || errs[0].GotArgs != 0 {
+		t.Fatalf("variadic arity error = %+v", errs)
+	}
+}

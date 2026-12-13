@@ -21,7 +21,7 @@ Public API surface (root package `lcl`; keep it small and documented):
 - Compile cache: `Cache`, `NewCache`, `DefaultCache`, `(*Cache).Compile`, `Len`, `Purge`, option `WithoutCache`,
   constants `DefaultCacheSize`
 - Options: `WithMaxSteps`, `WithPythonCompat`, constant `DefaultMaxSteps`
-- Errors: `*CompileError` (line and column), `ErrStepLimit`, `ErrInternal`
+- Errors: `*CompileError` (line, column, `Kind`, `Name`, arity fields), `ErrStepLimit`, `ErrInternal`; `Check(src, opts...)` returns every `*CompileError` of a formula
 - Introspection: `FunctionNames`, `EngineVersion`, `VersionString`
 
 Anything else is `internal/` and must not leak into the public API.

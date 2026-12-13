@@ -139,9 +139,17 @@ func buildFunc(expr syntax.Expr) (*starlark.Function, error) {
 func compileError(err error) error {
 	var pe *parser.Error
 	if errors.As(err, &pe) {
-		return &CompileError{Line: pe.Line, Col: pe.Col, Msg: pe.Msg}
+		return publicError(pe)
 	}
-	return &CompileError{Msg: err.Error()}
+	return &CompileError{Msg: err.Error(), Kind: KindSyntax}
+}
+
+// publicError converts a parser error into the public *CompileError.
+func publicError(pe *parser.Error) *CompileError {
+	return &CompileError{
+		Line: pe.Line, Col: pe.Col, Msg: pe.Msg, Kind: ErrorKind(pe.Kind),
+		Name: pe.Name, MinArgs: pe.MinArgs, MaxArgs: pe.MaxArgs, GotArgs: pe.GotArgs,
+	}
 }
 
 // FunctionNames returns the sorted names of every LCL function the engine
