@@ -49,7 +49,7 @@ func main() {
 
 Results are plain Go values: `nil`, `bool`, `int64` (or `*big.Int` when it does not fit), `float64` and `string`. As in the Python engine, arithmetic returns floats (`SUM(1, 2)` is `3.0`) while `ROUND`, `CEIL`, `FLOOR` and `TO_INT` return ints.
 
-Problems with the data (a missing parameter, a failed cast, a division by zero, an invalid regex) never fail an evaluation: the result is `nil`. `Eval` returns an error only for engine-level problems: exceeding the step budget (`lcl.ErrStepLimit`, tunable with `lcl.WithMaxSteps`), a cancelled `context.Context`, or an internal panic (`lcl.ErrInternal`). A formula the validator rejects fails at `Compile` with a `*lcl.CompileError` that carries the line and column.
+Problems with the data (a missing parameter, a failed cast, a division by zero, an invalid regex) never fail an evaluation: the result is `nil`. `Eval` returns an error only for engine-level problems: exceeding the step budget (`lcl.ErrStepLimit`, tunable with `lcl.WithMaxSteps`), a cancelled `context.Context`, or an internal panic (`lcl.ErrInternal`). A formula the validator rejects fails at `Compile` with a `*lcl.CompileError` that carries the line and column. `lcl.Check` reports every such problem of a formula (not just the first), each with a `Kind` and structured fields, which is what an editor or linter needs.
 
 ## Security model
 
