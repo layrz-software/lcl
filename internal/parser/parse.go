@@ -18,7 +18,46 @@ type Error struct {
 	Col int
 	// Msg is a human readable description of the problem.
 	Msg string
+	// Kind classifies the problem; see the Kind constants.
+	Kind Kind
+	// Name is the function or identifier concerned (KindUnknownFunction,
+	// KindArity, KindUnknownName) or the literal kind (KindUnsupportedLiteral);
+	// empty otherwise.
+	Name string
+	// MinArgs, MaxArgs and GotArgs describe an arity mismatch (KindArity):
+	// the accepted range (MaxArgs is negative when unbounded) and the number
+	// of arguments received.
+	MinArgs, MaxArgs, GotArgs int
 }
+
+// Kind classifies an [Error] so callers do not have to parse its message.
+type Kind string
+
+// Error kinds.
+const (
+	// KindSyntax is a syntax error that makes the source unparseable.
+	KindSyntax Kind = "syntax"
+	// KindMultipleExpressions is a second expression or statement after the
+	// first one.
+	KindMultipleExpressions Kind = "multiple_expressions"
+	// KindAssignment is an assignment statement.
+	KindAssignment Kind = "assignment"
+	// KindUnsupported is a construct the whitelist does not allow (operators,
+	// lists, keyword arguments, ...).
+	KindUnsupported Kind = "unsupported"
+	// KindUnsupportedLiteral is a literal of a type LCL does not have (bytes).
+	KindUnsupportedLiteral Kind = "unsupported_literal"
+	// KindUnknownFunction is a call to a function LCL does not define.
+	KindUnknownFunction Kind = "unknown_function"
+	// KindArity is a call with too few or too many arguments.
+	KindArity Kind = "arity"
+	// KindUnknownName is a bare name that is not a call.
+	KindUnknownName Kind = "unknown_name"
+	// KindInvalidArgument is a literal argument that can never be valid.
+	KindInvalidArgument Kind = "invalid_argument"
+	// KindTooDeep is an expression nested beyond the supported depth.
+	KindTooDeep Kind = "too_deep"
+)
 
 // Error implements the error interface.
 func (e *Error) Error() string {
@@ -44,9 +83,23 @@ func Parse(src string) (syntax.Expr, string, error) {
 func FromSyntax(err error) error {
 	var se syntax.Error
 	if errors.As(err, &se) {
-		return &Error{Line: int(se.Pos.Line), Col: int(se.Pos.Col), Msg: se.Msg}
+		return &Error{Line: int(se.Pos.Line), Col: int(se.Pos.Col), Msg: se.Msg, Kind: syntaxKind(se.Msg)}
 	}
-	return &Error{Msg: err.Error()}
+	return &Error{Msg: err.Error(), Kind: KindSyntax}
+}
+
+// syntaxKind classifies a Starlark syntax error message: a statement or
+// expression that follows the first expression is either an assignment or a
+// second expression; everything else is a plain syntax error.
+func syntaxKind(msg string) Kind {
+	switch {
+	case !strings.Contains(msg, "after expression, want EOF"):
+		return KindSyntax
+	case strings.HasPrefix(msg, "got '='"):
+		return KindAssignment
+	default:
+		return KindMultipleExpressions
+	}
 }
 
 // trim strips surrounding whitespace, which Starlark would otherwise reject as
